@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NeoBank – ATM Simulation</title>
+  <style>
+    :root{
+      --bg:#0f172a; --panel:#111827; --card:#1f2937; --muted:#9ca3af; --text:#e5e7eb;
+      --accent:#22c55e; --accent-2:#38bdf8; --danger:#ef4444; --warning:#f59e0b;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; background:linear-gradient(135deg,#0b1023, #101936 40%, #0f172a);
+      color:var(--text); font:500 16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,"Helvetica Neue",Arial;
+      display:flex; align-items:center; justify-content:center; padding:24px;
+    }
+    .app{width:min(1100px,100%);}
+    .glass{backdrop-filter: blur(10px); background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); border-radius:18px; box-shadow:0 10px 40px rgba(0,0,0,.5)}
+    header{display:flex; align-items:center; justify-content:space-between; padding:20px 22px; background:linear-gradient(180deg, rgba(255,255,255,.06), transparent); border-radius:16px 16px 0 0}
+    .brand{display:flex; align-items:center; gap:12px}
+    .logo{width:42px; height:42px; border-radius:12px; background:radial-gradient(circle at 30% 30%, var(--accent), var(--accent-2)); box-shadow:0 2px 12px rgba(34,197,94,.5)}
+    h1{margin:0; font-size:22px; letter-spacing:.3px}
+    .container{display:grid; grid-template-columns: 340px 1fr; gap:16px; padding:16px}
+    @media(max-width: 900px){.container{grid-template-columns:1fr}}
+
+    .panel{background:var(--panel); border:1px solid rgba(255,255,255,0.06); border-radius:14px; padding:18px}
+    .panel h2{margin:0 0 12px; font-size:18px; font-weight:700}
+
+    label{display:block; font-size:13px; color:var(--muted); margin:8px 0 6px}
+    input{width:100%; padding:12px 12px; border-radius:10px; border:1px solid rgba(255,255,255,.1); background:#0b1226; color:var(--text); outline:none}
+    input:focus{border-color:var(--accent-2); box-shadow:0 0 0 3px rgba(56,189,248,.15)}
+    .row{display:flex; gap:10px; flex-wrap:wrap}
+
+    .btn{appearance:none; border:none; padding:12px 14px; border-radius:12px; color:#07111f; background:var(--accent); font-weight:800; cursor:pointer; box-shadow:0 6px 20px rgba(34,197,94,.25); transition:transform .06s ease, filter .2s ease}
+    .btn:hover{filter:brightness(1.05)} .btn:active{transform:translateY(1px)}
+    .btn.secondary{background:#111827; color:var(--text); border:1px solid rgba(255,255,255,.08); box-shadow:none}
+    .btn.warn{background:var(--warning)} .btn.danger{background:var(--danger)}
+
+    .grid{display:grid; grid-template-columns:repeat(2, 1fr); gap:12px}
+    @media(min-width: 900px){.grid{grid-template-columns:repeat(3, 1fr)}}
+    .card{background:var(--card); border:1px solid rgba(255,255,255,0.06); border-radius:12px; padding:16px; display:flex; flex-direction:column; gap:10px}
+    .card h3{margin:0; font-size:16px}
+    .muted{color:var(--muted)}
+    .balance{font-size:32px; font-weight:800; letter-spacing:.3px}
+    .hidden{display:none !important}
+
+    table{width:100%; border-collapse:collapse; font-size:14px}
+    th, td{padding:10px 8px; border-bottom:1px dashed rgba(255,255,255,.06)}
+    th{color:var(--muted); font-weight:600; text-align:left}
+    .right{text-align:right} .center{text-align:center}
+
+    .footer{display:flex; justify-content:space-between; align-items:center; padding:10px 16px; color:var(--muted); font-size:12px}
+    .kbd{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace; font-size:12px; background:#0b1226; padding:2px 6px; border:1px solid rgba(255,255,255,.1); border-radius:6px}
+    .notice{display:flex; gap:8px; align-items:center; padding:10px 12px; background:rgba(34,197,94,.12); border:1px solid rgba(34,197,94,.25); color:#d1fae5; border-radius:10px}
+    .error{background:rgba(239,68,68,.12); border-color:rgba(239,68,68,.3); color:#fecaca}
+    .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  </style>
+</head>
+<body>
+  <div class="app glass">
+    <header>
+      <div class="brand">
+        <div class="logo" aria-hidden="true"></div>
+        <h1>NeoBank ATM Simulator</h1>
+      </div>
+      <div id="userBar" class="muted"></div>
+    </header>
+
+    <div class="container">
+      <!-- LEFT : Login / Register / Quick Info -->
+      <section class="panel" id="leftPanel">
+        <h2 id="leftTitle">Sign in</h2>
+
+        <!-- Login -->
+        <div id="loginBox">
+          <p class="muted">Use the demo accounts to log in. Everything runs in your browser (no server).</p>
+          <label>Account Number</label>
+          <input id="accInput" type="text" inputmode="numeric" placeholder="e.g., 1001" />
+          <label>PIN</label>
+          <input id="pinInput" type="password" inputmode="numeric" placeholder="4–6 digit PIN" maxlength="6" />
+          <div class="row" style="margin-top:12px">
+            <button class="btn" id="loginBtn">Enter</button>
+            <button class="btn secondary" id="fillDemo">Use Demo</button>
+            <button class="btn" id="openRegister">Create Account</button>
+          </div>
+          <div id="loginMsg" style="margin-top:12px"></div>
+          <div style="margin-top:14px" class="notice">
+            <span aria-hidden="true">💡</span>
+            <div>Demo users: <b>1001/1234</b>, <b>1002/4321</b>. Try deposit, withdraw, transfer, mini statement.</div>
+          </div>
+        </div>
+
+        <!-- Register -->
+        <div id="registerBox" class="hidden">
+          <h3 style="margin:0">Create New Account</h3>
+          <label>Full Name</label>
+          <input id="regName" type="text" placeholder="e.g., Kavin Raj" />
+          <label>Custom Account Number (optional)</label>
+          <input id="regNumber" type="text" inputmode="numeric" placeholder="e.g., 7777" />
+          <label>PIN (4–6 digits)</label>
+          <input id="regPin1" type="password" inputmode="numeric" maxlength="6" />
+          <label>Confirm PIN</label>
+          <input id="regPin2" type="password" inputmode="numeric" maxlength="6" />
+          <label>Initial Deposit (₹)</label>
+          <input id="regInit" type="number" min="0" placeholder="500" />
+          <div class="row" style="margin-top:12px">
+            <button class="btn" id="createAccBtn">Create</button>
+            <button class="btn secondary" id="cancelRegister">Cancel</button>
+          </div>
+          <div id="registerMsg" style="margin-top:12px"></div>
+        </div>
+
+        <!-- Quick Info -->
+        <div id="quickInfo" class="hidden">
+          <div class="card">
+            <h3>Account Snapshot</h3>
+            <div class="muted" id="accName"></div>
+            <div class="balance" id="accBalance">₹0</div>
+            <div class="muted" id="accNumber"></div>
+          </div>
+          <div class="card">
+            <h3>Recent Transactions</h3>
+            <div id="recentTx"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT : Actions / Screens -->
+      <section class="panel" id="rightPanel">
+        <h2>Actions</h2>
+        <div id="actionGrid" class="grid hidden">
+          <button class="card btnAction" data-screen="balance"><h3>Balance</h3><span class="muted">View available funds</span></button>
+          <button class="card btnAction" data-screen="deposit"><h3>Deposit</h3><span class="muted">Add money</span></button>
+          <button class="card btnAction" data-screen="withdraw"><h3>Withdraw</h3><span class="muted">Take out cash</span></button>
+          <button class="card btnAction" data-screen="transfer"><h3>Transfer</h3><span class="muted">Move to another account</span></button>
+          <button class="card btnAction" data-screen="mini"><h3>Mini Statement</h3><span class="muted">Last 10 entries</span></button>
+          <button class="card btnAction" data-screen="pin"><h3>Change PIN</h3><span class="muted">Update 4–6 digit PIN</span></button>
+          <button class="card btnAction" data-screen="logout"><h3>Logout</h3><span class="muted">End session</span></button>
+        </div>
+
+        <!-- Screens -->
+        <div id="screens">
+          <div id="screen-balance" class="hidden">
+            <div class="card">
+              <h3>Available Balance</h3>
+              <div class="balance" id="balanceText">₹0</div>
+              <div class="muted">As of <span id="asOf"></span></div>
+            </div>
+          </div>
+
+          <div id="screen-deposit" class="hidden">
+            <div class="card">
+              <h3>Deposit</h3>
+              <label>Amount (₹)</label>
+              <input id="depositAmt" type="number" min="1" placeholder="100" />
+              <div class="row" style="margin-top:12px">
+                <button class="btn" id="depositBtn">Deposit</button>
+                <button class="btn secondary" data-cancel>Cancel</button>
+              </div>
+              <div id="depositMsg" style="margin-top:12px"></div>
+            </div>
+          </div>
+
+          <div id="screen-withdraw" class="hidden">
+            <div class="card">
+              <h3>Withdraw</h3>
+              <label>Amount (₹)</label>
+              <input id="withdrawAmt" type="number" min="1" placeholder="100" />
+              <div class="row" style="margin-top:12px">
+                <button class="btn warn" id="withdrawBtn">Withdraw</button>
+                <button class="btn secondary" data-cancel>Cancel</button>
+              </div>
+              <div id="withdrawMsg" style="margin-top:12px"></div>
+            </div>
+          </div>
+
+          <div id="screen-transfer" class="hidden">
+            <div class="card">
+              <h3>Transfer</h3>
+              <label>To Account Number</label>
+              <input id="toAccount" type="text" inputmode="numeric" placeholder="e.g., 1002" />
+              <label>Amount (₹)</label>
+              <input id="transferAmt" type="number" min="1" placeholder="200" />
+              <div class="row" style="margin-top:12px">
+                <button class="btn" id="transferBtn">Send</button>
+                <button class="btn secondary" data-cancel>Cancel</button>
+              </div>
+              <div id="transferMsg" style="margin-top:12px"></div>
+            </div>
+          </div>
+
+          <div id="screen-mini" class="hidden">
+            <div class="card">
+              <h3>Mini Statement (Last 10)</h3>
+              <div style="overflow:auto">
+                <table id="miniTable">
+                  <thead>
+                    <tr><th>Date</th><th>Type</th><th>Details</th><th class="right">Amount</th><th class="right">Balance</th></tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div id="screen-pin" class="hidden">
+            <div class="card">
+              <h3>Change PIN</h3>
+              <label>Current PIN</label>
+              <input id="curPin" type="password" inputmode="numeric" maxlength="6" />
+              <label>New PIN (4–6 digits)</label>
+              <input id="newPin" type="password" inputmode="numeric" maxlength="6" />
+              <label>Confirm New PIN</label>
+              <input id="newPin2" type="password" inputmode="numeric" maxlength="6" />
+              <div class="row" style="margin-top:12px">
+                <button class="btn" id="pinBtn">Update PIN</button>
+                <button class="btn secondary" data-cancel>Cancel</button>
+              </div>
+              <div id="pinMsg" style="margin-top:12px"></div>
+            </div>
+          </div>
+
+          <div id="screen-logout" class="hidden">
+            <div class="card">
+              <h3>Confirm Logout</h3>
+              <p class="muted">Are you sure you want to end your session?</p>
+              <div class="row">
+                <button class="btn danger" id="logoutBtn">Logout</button>
+                <button class="btn secondary" data-cancel>Cancel</button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+    </div>
+
+    <div class="footer">
+      <div>Keyboard: <span class="kbd">Alt + 1</span> Balance · <span class="kbd">Alt + 2</span> Deposit · <span class="kbd">Alt + 3</span> Withdraw · <span class="kbd">Alt + 4</span> Transfer · <span class="kbd">Alt + 5</span> Mini</div>
+      <div id="sessionTimer" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <script>
+    // ===== Utility =====
+    const fmtINR = (n) => new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:2}).format(n);
+    const qs=(s,el=document)=>el.querySelector(s);
+    const qsa=(s,el=document)=>[...el.querySelectorAll(s)];
+    const show=(el)=>el.classList.remove('hidden');
+    const hide=(el)=>el.classList.add('hidden');
+    const setText=(id,t)=>(qs(id).textContent=t);
+
+    // ===== Data Layer (localStorage) =====
+    const LS_KEY='neobank_demo_v1';
+    function seedIfNeeded(){
+      if(localStorage.getItem(LS_KEY)) return;
+      const data={
+        accounts:{
+          '1001':{number:'1001',name:'Priya Natarajan',pin:'1234',balance:12500,tx:[]},
+          '1002':{number:'1002',name:'Arjun Kumar',pin:'4321',balance:8000, tx:[]},
+          '2001':{number:'2001',name:'Guest Account',pin:'0000',balance:500,  tx:[]},
+        },
+        nextNumber:3000
+      };
+      localStorage.setItem(LS_KEY, JSON.stringify(data));
+    }
+    const load = ()=> JSON.parse(localStorage.getItem(LS_KEY));
+    const save = (db)=> localStorage.setItem(LS_KEY, JSON.stringify(db));
+
+    function addTx(acc,type,amount,details=''){
+      const entry={id:crypto.randomUUID(),ts:Date.now(),type,amount,details,balance:acc.balance};
+      acc.tx.unshift(entry); if(acc.tx.length>1000) acc.tx.length=1000;
+    }
+    function nextAccNumber(db){
+      const n = db.nextNumber || 3000;
+      db.nextNumber = n + 1;
+      return String(n);
+    }
+
+    // ===== Session (auto-logout disabled) =====
+    let current=null; let idleTimer=null, idleLeft=0;
+    function startIdleTimer(){ clearInterval(idleTimer); idleTimer=null; idleLeft=0; setText('#sessionTimer',''); }
+    function resetIdle(){ /* no-op, we disabled idle */ }
+
+    // ===== Auth =====
+    function login(number,pin){
+      const db=load(); const acc=db.accounts[number];
+      if(!acc || acc.pin!==pin) return null;
+      return {number};
+    }
+    function logout(){
+      current=null; clearInterval(idleTimer); setText('#sessionTimer','');
+      hide(qs('#actionGrid')); show(qs('#loginBox')); hide(qs('#registerBox')); hide(qs('#quickInfo'));
+      qs('#leftTitle').textContent='Sign in'; qs('#userBar').textContent='';
+      qsa('[id^="screen-"]').forEach(hide);
+    }
+
+    // ===== UI Helpers =====
+    function openScreen(name){
+      qsa('[id^="screen-"]').forEach(hide);
+      show(qs(#screen-${name}));
+      if(name==='balance') renderBalance();
+      if(name==='mini') renderMini();
+    }
+    function renderSidebar(){
+      const db=load(); const acc=db.accounts[current.number];
+      qs('#accName').textContent=acc.name;
+      qs('#accNumber').textContent=Account • ${acc.number};
+      qs('#accBalance').textContent=fmtINR(acc.balance);
+      const recent=acc.tx.slice(0,4).map(t=>{
+        const amt=(t.type==='Withdraw'||t.type==='Transfer Out')?- ${fmtINR(t.amount)}:+ ${fmtINR(t.amount)};
+        return <div style="display:flex; justify-content:space-between"><span>${new Date(t.ts).toLocaleString()} · ${t.type}</span><span>${amt}</span></div>;
+      }).join('');
+      qs('#recentTx').innerHTML = recent || '<div class="muted">No recent transactions</div>';
+    }
+    function renderBalance(){
+      const db=load(); const acc=db.accounts[current.number];
+      qs('#balanceText').textContent=fmtINR(acc.balance);
+      qs('#asOf').textContent=new Date().toLocaleString();
+      renderSidebar();
+    }
+    function renderMini(){
+      const db=load(); const acc=db.accounts[current.number];
+      const rows=acc.tx.slice(0,10).map(t=>`
+        <tr>
+          <td>${new Date(t.ts).toLocaleString()}</td>
+          <td>${t.type}</td>
+          <td>${t.details || '-'}</td>
+          <td class="right">${fmtINR(t.amount)}</td>
+          <td class="right">${fmtINR(t.balance)}</td>
+        </tr>`).join('');
+      qs('#miniTable tbody').innerHTML = rows || <tr><td colspan="5" class="center muted">No transactions yet</td></tr>;
+      renderSidebar();
+    }
+
+    // ===== Operations =====
+    function doDeposit(amount){
+      const n=Number(amount);
+      if(!Number.isFinite(n)||n<=0) throw new Error('Enter a valid positive amount.');
+      if(n>100000) throw new Error('Max single deposit is ₹100,000 in this demo.');
+      const db=load(); const acc=db.accounts[current.number];
+      acc.balance+=n; addTx(acc,'Deposit',n); save(db); return acc.balance;
+    }
+    function doWithdraw(amount){
+      const n=Number(amount);
+      if(!Number.isFinite(n)||n<=0) throw new Error('Enter a valid positive amount.');
+      if(n%100!==0) throw new Error('ATM dispenses multiples of ₹100.');
+      if(n>20000) throw new Error('Demo daily limit is ₹20,000.');
+      const db=load(); const acc=db.accounts[current.number];
+      if(n>acc.balance) throw new Error('Insufficient balance.');
+      acc.balance-=n; addTx(acc,'Withdraw',n); save(db); return acc.balance;
+    }
+    function doTransfer(toAcc,amount){
+      const n=Number(amount);
+      if(!Number.isFinite(n)||n<=0) throw new Error('Enter a valid positive amount.');
+      const db=load(); const from=db.accounts[current.number]; const to=db.accounts[toAcc];
+      if(!to) throw new Error('Destination account not found.');
+      if(to.number===from.number) throw new Error('Cannot transfer to the same account.');
+      if(n>from.balance) throw new Error('Insufficient balance.');
+      if(n>100000) throw new Error('Max single transfer is ₹100,000 in this demo.');
+      from.balance-=n; addTx(from,'Transfer Out',n,To ${to.number});
+      to.balance+=n; addTx(to,'Transfer In',n,From ${from.number}); save(db); return from.balance;
+    }
+    function doChangePin(cur,n1,n2){
+      const db=load(); const acc=db.accounts[current.number];
+      if(cur!==acc.pin) throw new Error('Current PIN is incorrect.');
+      if(n1!==n2) throw new Error('New PIN and confirm PIN do not match.');
+      if(!/^\d{4,6}$/.test(n1)) throw new Error('PIN must be 4–6 digits.');
+      if(n1===acc.pin) throw new Error('New PIN must be different from current.');
+      acc.pin=n1; save(db); return true;
+    }
+
+    // ===== Create Account (supports custom number) =====
+    function createAccount(name,p1,p2,initial,customNumber){
+      name=(name||'').trim();
+      if(!name) throw new Error('Enter your full name.');
+      if(p1!==p2) throw new Error('PINs do not match.');
+      if(!/^\d{4,6}$/.test(p1)) throw new Error('PIN must be 4–6 digits.');
+      const init=Number(initial||0);
+      if(!Number.isFinite(init)||init<0) throw new Error('Invalid initial deposit.');
+
+      const db=load();
+      let number;
+      const want=(customNumber||'').trim();
+      if(want){
+        if(!/^\d{3,12}$/.test(want)) throw new Error('Account number must be 3–12 digits.');
+        if(db.accounts[want]) throw new Error('That account number already exists.');
+        number=want;
+      }else{
+        number=nextAccNumber(db);
+        while(db.accounts[number]) number=nextAccNumber(db);
+      }
+      db.accounts[number]={number,name,pin:p1,balance:init,tx:[]};
+      save(db); return number;
+    }
+
+    // ===== Wire up =====
+    function message(el,text,ok=true){ el.innerHTML=<div class="notice ${ok?'':'error'}">${text}</div>; }
+    function clearMsgs(){ qsa('#rightPanel [id$="Msg"]').forEach(e=>e.innerHTML=''); qs('#loginMsg').innerHTML=''; qs('#registerMsg').innerHTML=''; }
+
+    function afterLogin(){
+      show(qs('#actionGrid')); hide(qs('#loginBox')); hide(qs('#registerBox')); show(qs('#quickInfo'));
+      qs('#leftTitle').textContent='Account';
+      qs('#userBar').textContent=Logged in as • ${current.number};
+      renderSidebar(); openScreen('balance');
+    }
+
+    function boot(){
+      seedIfNeeded();
+
+      // Login
+      qs('#fillDemo').addEventListener('click',()=>{ qs('#accInput').value='1001'; qs('#pinInput').value='1234'; });
+      qs('#loginBtn').addEventListener('click',()=>{
+        clearMsgs();
+        const number=qs('#accInput').value.trim();
+        const pin=qs('#pinInput').value.trim();
+        const session=login(number,pin);
+        if(!session){ message(qs('#loginMsg'),'Invalid account or PIN.',false); return; }
+        current=session; afterLogin();
+      });
+
+      // Register open/cancel
+      qs('#openRegister').addEventListener('click',()=>{ hide(qs('#loginBox')); show(qs('#registerBox')); qs('#leftTitle').textContent='Create Account'; });
+      qs('#cancelRegister').addEventListener('click',()=>{ show(qs('#loginBox')); hide(qs('#registerBox')); qs('#leftTitle').textContent='Sign in'; });
+
+      // Create Account
+      qs('#createAccBtn').addEventListener('click',()=>{
+        try{
+          clearMsgs();
+          const newNum = createAccount(
+            qs('#regName').value,
+            qs('#regPin1').value,
+            qs('#regPin2').value,
+            qs('#regInit').value,
+            qs('#regNumber').value
+          );
+          message(qs('#registerMsg'), Account created! Your A/C number is <b>${newNum}</b>. Use it to login.);
+          qs('#accInput').value=newNum; qs('#pinInput').value=qs('#regPin1').value;
+        }catch(e){ message(qs('#registerMsg'), e.message, false); }
+      });
+
+      // Action buttons
+      qsa('.btnAction').forEach(btn=>{
+        btn.addEventListener('click',()=>{
+          const s=btn.dataset.screen;
+          if(s==='logout'){ openScreen('logout'); return; }
+          openScreen(s); clearMsgs();
+        });
+      });
+
+      // Cancel buttons
+      qsa('[data-cancel]').forEach(b=> b.addEventListener('click',()=>{ openScreen('balance'); clearMsgs(); }));
+
+      // Deposit
+      qs('#depositBtn').addEventListener('click',()=>{
+        try{
+          const amt=qs('#depositAmt').value; const bal=doDeposit(amt);
+          message(qs('#depositMsg'), Deposited ${fmtINR(Number(amt))}. New balance: <b>${fmtINR(bal)}</b>.);
+          qs('#depositAmt').value=''; renderBalance();
+        }catch(e){ message(qs('#depositMsg'), e.message, false); }
+      });
+
+      // Withdraw
+      qs('#withdrawBtn').addEventListener('click',()=>{
+        try{
+          const amt=qs('#withdrawAmt').value; const bal=doWithdraw(amt);
+          message(qs('#withdrawMsg'), Withdrawn ${fmtINR(Number(amt))}. New balance: <b>${fmtINR(bal)}</b>.);
+          qs('#withdrawAmt').value=''; renderBalance();
+        }catch(e){ message(qs('#withdrawMsg'), e.message, false); }
+      });
+
+      // Transfer
+      qs('#transferBtn').addEventListener('click',()=>{
+        try{
+          const to=qs('#toAccount').value.trim(); const amt=qs('#transferAmt').value;
+          const bal=doTransfer(to,amt);
+          message(qs('#transferMsg'), Sent ${fmtINR(Number(amt))} to A/C ${to}. New balance: <b>${fmtINR(bal)}</b>.);
+          qs('#toAccount').value=''; qs('#transferAmt').value=''; renderBalance();
+        }catch(e){ message(qs('#transferMsg'), e.message, false); }
+      });
+
+      // Change PIN
+      qs('#pinBtn').addEventListener('click',()=>{
+        try{
+          doChangePin(qs('#curPin').value.trim(), qs('#newPin').value.trim(), qs('#newPin2').value.trim());
+          message(qs('#pinMsg'),'PIN updated successfully.');
+          ['#curPin','#newPin','#newPin2'].forEach(s=> qs(s).value='');
+        }catch(e){ message(qs('#pinMsg'), e.message, false); }
+      });
+
+      // Logout
+      qs('#logoutBtn').addEventListener('click', logout);
+    }
+
+    document.addEventListener('DOMContentLoaded', boot);
+  </script>
+</body>
+</html>
